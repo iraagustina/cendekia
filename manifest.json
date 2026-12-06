@@ -1,0 +1,23 @@
+{
+  "name": "CENDEKIA — Portal Literasi Bahasa Indonesia & TKA",
+  "short_name": "CENDEKIA",
+  "description": "Materi Bahasa Indonesia per jenis teks dan asesmen berbasis stimulus ala TKA.",
+  "id": "./",
+  "start_url": "./index.html#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4F7FE",
+  "theme_color": "#1E4FD8",
+  "lang": "id",
+  "categories": ["education"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Latihan Soal", "url": "./index.html#/latihan", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Topik", "url": "./index.html#/topik", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

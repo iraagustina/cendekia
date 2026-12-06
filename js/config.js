@@ -1,0 +1,1 @@
+window.GAS_URL = 'https://script.google.com/macros/s/AKfycbwitTQZ4Mky_sd7PX-PxVk-xkdzbtyKKE-zZrHF_FMghq5zWkrd91f4lhnkVAvFj6kFsA/exec';
