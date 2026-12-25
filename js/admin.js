@@ -1,9 +1,8 @@
-/* CENDEKIA — admin.js : dasbor admin, moderasi, saran, master data, paket asesmen, pengaturan, akun. */
+/* CENDEKIA — admin.js : dasbor admin, moderasi, saran, master data, paket simulasi, pengaturan, akun. */
 (function () {
   'use strict';
   const { e, ikon, S } = CK;
   const ADM = 'ADMIN';
-  const namaTopik = id => (CK.data && CK.data.ix.topik[id] ? CK.data.ix.topik[id].judul : id || '—');
 
   function kpi(ik, w, angka, ket, href) { return '<a class="kartu" style="color:inherit" href="' + (href || '#/a/dasbor') + '"><div class="kpi"><div class="ikon-kotak ' + w + '">' + ikon(ik) + '</div><div><div class="kecil">' + e(ket) + '</div><div class="angka">' + e(angka) + '</div></div></div></a>'; }
 
@@ -16,8 +15,8 @@
       if (!isi.isConnected) return;
       const s = d.stat;
       CK.setLencana('moderasi', s.antrean); CK.setLencana('saran', s.saranBaru);
-      isi.innerHTML = '<div class="stack"><section class="banner"><p>Panel Admin</p><h1>' + e(CK.profil().nama) + '</h1><p>' + s.siswa + ' siswa aktif · ' + s.rombel + ' rombel · ' + s.guru + ' akun guru/admin</p><div class="baris" style="margin-top:14px"><a class="btn putih" href="#/a/moderasi">' + ikon('shield') + 'Moderasi (' + s.antrean + ')</a><a class="btn putih" href="#/a/saran">' + ikon('inbox') + 'Saran baru (' + s.saranBaru + ')</a></div></section>' +
-        '<div class="grid g4">' + kpi('shield', 'oranye', String(s.antrean), 'Antrean moderasi', '#/a/moderasi') + kpi('inbox', 'merah', String(s.saranBaru), 'Saran baru', '#/a/saran') + kpi('clip', 'hijau', String(s.hasilMinggu), 'Hasil resmi 7 hari', '#/g/laporan') + kpi('piala', 'biru', CK.pct(s.rataMinggu), 'Rata-rata skor 7 hari', '#/g/laporan') + '</div>' +
+      isi.innerHTML = '<div class="stack"><section class="banner"><p>Panel Admin</p><h1>' + e(CK.profil().nama) + '</h1><p>' + s.siswa + ' siswa aktif · ' + s.rombel + ' rombel · ' + s.guru + ' akun guru/admin</p><div class="baris" style="margin-top:14px"><a class="btn putih" href="#/a/moderasi">' + ikon('shield') + 'Tinjau ajuan (' + s.antrean + ')</a><a class="btn putih" href="#/a/saran">' + ikon('inbox') + 'Saran baru (' + s.saranBaru + ')</a></div></section>' +
+        '<div class="grid g4">' + kpi('shield', 'oranye', String(s.antrean), 'Ajuan menunggu', '#/a/moderasi') + kpi('inbox', 'merah', String(s.saranBaru), 'Saran baru', '#/a/saran') + kpi('clip', 'hijau', String(s.hasilMinggu), 'Hasil resmi 7 hari', '#/g/laporan') + kpi('piala', 'biru', CK.pct(s.rataMinggu), 'Rata-rata skor 7 hari', '#/g/laporan') + '</div>' +
         '<div class="dua-kolom"><div class="kartu"><div class="kartu-kepala"><h3>Rekap per Rombel</h3><span class="kecil">ketuk untuk laporan</span></div><div class="tabel-wrap"><table class="tabel tumpuk"><thead><tr><th>Rombel</th><th class="angka">Jenjang</th><th class="angka">Hasil resmi</th><th class="angka">Rata-rata</th></tr></thead><tbody>' +
         d.perRombel.map(r => '<tr data-rb="' + e(r.id) + '" style="cursor:pointer"><td class="utama-sel">' + e(r.nama) + '</td><td data-l="Jenjang" class="angka">' + e(r.jenjang) + '</td><td data-l="Hasil" class="angka">' + r.hasil + '</td><td data-l="Rata-rata" class="angka"><b>' + CK.pct(r.rata) + '</b></td></tr>').join('') + '</tbody></table></div></div>' +
         '<div class="kartu"><div class="kartu-kepala"><h3>Saran Terbaru</h3><a class="kecil tebal" href="#/a/saran">Semua</a></div>' + (d.saranTerbaru.length ? d.saranTerbaru.map(x => '<div class="daftar-item"><div style="flex:1;min-width:0"><div class="baris"><span class="pil ' + (x.status === 'Baru' ? 'merah' : 'abu') + '">' + e(x.status) + '</span><span class="kecil">' + e(x.kategori) + ' · ' + e(x.rombel || '—') + '</span></div><p style="margin-top:6px">' + e(x.isi.slice(0, 120)) + '</p></div></div>').join('') : '<p class="kosong">Belum ada saran.</p>') + '</div></div></div>';
@@ -25,40 +24,52 @@
     });
   }, { peran: ADM });
 
-  // ======================= MODERASI =======================
+  // ======================= PENINJAUAN AJUAN =======================
   CK.rute('/a/moderasi', function () {
-    const isi = CK.layout('Moderasi Konten', '#/a/moderasi');
+    const isi = CK.layout('Tinjau Ajuan', '#/a/moderasi');
     isi.innerHTML = '<div class="kerangka" style="height:300px"></div>';
     const muat = () => CK.api('moderasiAntrean', {}).then(d => gambar(d)).catch(CK.tampilGalat);
-    const ctxStim = (d, id) => { const s = d.ref.stimulusMenunggu[id] || d.ref.stimulus.find(x => x.id === id); return s ? { judul: s.judul, isi: s.isi || s.isi_md } : null; };
     function gambar(d) {
       if (!isi.isConnected) return;
       CK.setLencana('moderasi', d.antrean.length);
-      isi.innerHTML = '<div class="stack"><div class="baris antara"><span class="pil oranye">' + d.antrean.length + ' menunggu persetujuan</span><button class="btn sek kecil" id="segar">' + ikon('segar') + 'Muat ulang</button></div>' +
-        (d.antrean.length ? d.antrean.map((a, i) => '<section class="kartu" data-i="' + i + '"><div class="baris antara" style="margin-bottom:12px"><div class="baris"><span class="pil">' + e(CK.ENT[a.entitas].label) + '</span><span class="kecil">' + e(a.id) + ' · v' + a.versi + '</span>' + (a.versi > 1 ? '<span class="pil ungu">Versi baru</span>' : '') + '</div><span class="kecil">oleh <b>' + e(a.kontributor) + '</b> · ' + CK.tglJam(a.diajukan) + '</span></div>' +
-          '<div class="pratinjau">' + CK.pratinjauKonten(a.entitas, a.data, { stimulus: a.entitas === 'Soal' ? ctxStim(d, a.data.stimulus_id) : null, kontributor: a.kontributor }) + '</div>' +
-          '<div class="baris" style="margin-top:14px"><button class="btn hijau" data-setuju="' + i + '">' + ikon('check') + 'Setujui &amp; Tayangkan</button><button class="btn merah" data-revisi="' + i + '">' + ikon('edit') + 'Perlu Revisi</button></div></section>').join('') : '<div class="kartu kosong">' + ikon('checkc') + '<p>Antrean kosong. Semua ajuan sudah ditinjau.</p></div>') +
-        '<div class="kartu"><h3 style="margin-bottom:10px">Riwayat Moderasi Terakhir</h3>' + (d.riwayat.length ? '<div class="tabel-wrap"><table class="tabel tumpuk"><thead><tr><th>Waktu</th><th>Konten</th><th>Aksi</th><th>Oleh</th><th>Catatan</th></tr></thead><tbody>' + d.riwayat.map(r => '<tr><td class="utama-sel">' + CK.tglJam(r.waktu) + '</td><td data-l="Konten">' + e(r.entitas) + ' ' + e(r.id) + ' v' + e(r.versi) + '</td><td data-l="Aksi"><span class="pil ' + (r.aksi === 'SETUJUI' ? 'hijau' : r.aksi === 'REVISI' ? 'merah' : 'abu') + '">' + e(r.aksi) + '</span></td><td data-l="Oleh">' + e(r.oleh) + '</td><td data-l="Catatan">' + e(r.catatan || '') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="kosong">Belum ada riwayat.</p>') + '</div></div>';
-      CK.$('#segar').onclick = muat;
-      const putus = async (i, aksi, catatan) => {
-        const a = d.antrean[i];
-        const kartu = CK.$('section[data-i="' + i + '"]');
-        kartu.style.opacity = '.45'; kartu.style.pointerEvents = 'none'; // optimistik
+      // Soal dikumpulkan per teks. Teks yang ikut diajukan disetujui bersama soalnya.
+      const grup = [], per = {}, soal = d.antrean.filter(a => a.entitas === 'Soal');
+      soal.forEach(a => { const id = a.data.stimulus_id; if (!per[id]) grup.push(per[id] = { ent: 'Soal', id, items: [] }); per[id].items.push(a); });
+      d.antrean.filter(a => a.entitas !== 'Soal' && !(a.entitas === 'Stimulus' && per[a.id])).forEach(a => grup.push({ ent: a.entitas, id: a.id, items: [a] }));
+      const RIW = { SETUJUI: ['Disetujui', 'hijau'], TAYANGKAN: ['Ditayangkan', 'hijau'], REVISI: ['Perlu revisi', 'merah'], AJUKAN: ['Diajukan', 'oranye'], ARSIPKAN: ['Diarsipkan', 'abu'] };
+      isi.innerHTML = '<div class="stack"><div class="baris antara"><b>' + (d.antrean.length ? soal.length + ' soal dan ' + (d.antrean.length - soal.length) + ' teks atau materi menunggu' : 'Tidak ada ajuan yang menunggu') + '</b><button type="button" class="btn sek kecil" id="segar">' + ikon('segar') + 'Muat ulang</button></div>' +
+        grup.map((g, i) => {
+          const a = g.items[0], t = d.stimulus[g.id], jd = g.ent === 'Soal' ? (t ? t.judul : 'Teks ' + g.id) : a.data.judul;
+          return '<section class="kartu" data-g="' + i + '"><div class="baris antara" style="margin-bottom:12px"><div><p class="kecil">' + (g.ent === 'Soal' ? g.items.length + ' soal' : CK.ENT[g.ent].label) + ' dari ' + e(a.kontributor) + ', ' + CK.tglJam(a.diajukan) + (a.versi > 1 ? ' · perubahan dari versi yang sudah ada' : '') + '</p><h2 style="font-size:19px">' + e(jd) + '</h2></div>' +
+            (g.items.length > 1 ? '<button type="button" class="btn hijau" data-semua="' + i + '">' + ikon('check') + 'Setujui semua (' + g.items.length + ')</button>' : '') + '</div>' +
+            (g.ent === 'Soal' ? (t ? '<details class="stimulus" style="margin-bottom:8px"><summary class="tebal" style="cursor:pointer">Baca teksnya</summary><div class="md" style="margin-top:8px">' + CK.md(t.isi) + '</div></details>' : '') + g.items.map((x, n) => '<div style="border-top:1px solid var(--garis);padding:14px 0"><h3 style="margin-bottom:4px">Soal ' + (n + 1) + '</h3>' + CK.pratinjauKonten('Soal', x.data) + saran('Soal', x.data) + tombol(i, n) + '</div>').join('')
+              : g.ent === 'Stimulus' ? CK.pratinjauKonten('Stimulus', a.data) + saran('Stimulus', a.data) + tombol(i, 0)
+                : '<details data-materi="' + i + '"><summary class="btn sek">Baca seluruh isi materi</summary><div class="isi-materi" style="margin-top:12px"></div></details>' + tombol(i, 0)) + '</section>';
+        }).join('') +
+        '<details class="kartu"><summary class="tebal" style="cursor:pointer;min-height:24px">Riwayat 30 tindakan terakhir</summary>' + (d.riwayat.length ? '<div class="tabel-wrap"><table class="tabel tumpuk"><thead><tr><th>Waktu</th><th>Konten</th><th>Tindakan</th><th>Oleh</th><th>Catatan</th></tr></thead><tbody>' + d.riwayat.map(r => { const p = RIW[r.aksi] || [r.aksi, 'abu']; return '<tr><td class="utama-sel">' + CK.tglJam(r.waktu) + '</td><td data-l="Konten">' + e((CK.ENT[r.entitas] || { label: r.entitas }).label) + ' ' + e(r.id) + '</td><td data-l="Tindakan"><span class="pil ' + p[1] + '">' + e(p[0]) + '</span></td><td data-l="Oleh">' + e(r.oleh) + '</td><td data-l="Catatan">' + e(r.catatan || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="kosong">Belum ada riwayat.</p>') + '</details></div>';
+      CK.$('#segar').onclick = ev => CK.sibuk(ev.currentTarget, muat);
+      const ambil = b => { const g = grup[+b.dataset.gi]; return { ent: g.ent, items: [g.items[+b.dataset.n]] }; };
+      const putus = async (g, items, aksi, catatan) => {
+        const kartu = CK.$('[data-g="' + grup.indexOf(g) + '"]');
+        kartu.style.opacity = '.45'; kartu.style.pointerEvents = 'none';
         try {
-          await CK.api('moderasiPutus', { entitas: a.entitas, id: a.id, versi: a.versi, aksi, catatan });
-          d.antrean.splice(i, 1);
-          CK.toast(aksi === 'SETUJUI' ? 'Konten ditayangkan.' : 'Dikembalikan ke guru untuk revisi.', 'sukses');
-          gambar(d);
-          if (aksi === 'SETUJUI') CK.muatBoot();
+          const r = await CK.api('moderasiPutus', { entitas: g.ent, aksi, catatan, items: items.map(x => ({ id: x.id, versi: x.versi })) });
+          CK.toast(r.pesan, 'sukses'); CK.basikan('kontenSaya'); CK.basikan('adminDasbor');
+          if (aksi === 'SETUJUI' && g.ent === 'Materi') CK.muatBoot();
+          await muat();
         } catch (err) { kartu.style.opacity = ''; kartu.style.pointerEvents = ''; CK.toast(err.message, 'galat'); }
       };
-      CK.$$('[data-setuju]').forEach(b => (b.onclick = () => putus(+b.dataset.setuju, 'SETUJUI', '')));
+      CK.$$('[data-semua]').forEach(b => (b.onclick = () => { const g = grup[+b.dataset.semua]; putus(g, g.items, 'SETUJUI', ''); }));
+      CK.$$('[data-setuju]').forEach(b => (b.onclick = () => putus(grup[+b.dataset.gi], ambil(b).items, 'SETUJUI', '')));
       CK.$$('[data-revisi]').forEach(b => (b.onclick = () => {
-        const m = CK.modal('Catatan revisi', '<form id="fr"><label class="f">Apa yang perlu diperbaiki? (wajib)</label><textarea class="input" name="c" maxlength="1000" placeholder="mis. Opsi C dan D terlalu mirip; tambahkan rujukan bagian materi."></textarea><p class="galat" id="gr"></p><button class="btn merah penuh" type="submit">Kirim ke guru</button></form>');
-        m.el.querySelector('#fr').onsubmit = ev => { ev.preventDefault(); const c = ev.target.c.value.trim(); if (c.length < 5) return (m.el.querySelector('#gr').textContent = 'Catatan minimal 5 karakter.'); m.tutup(); putus(+b.dataset.revisi, 'REVISI', c); };
+        const m = CK.modal('Minta revisi', '<form id="fr"><label class="f" for="catRev">Apa yang perlu diperbaiki?</label><textarea class="input" id="catRev" name="c" maxlength="1000" placeholder="mis. Pilihan C dan D terlalu mirip."></textarea><p class="galat" id="gr" role="alert"></p><button class="btn merah penuh" type="submit">Kirim ke guru</button></form>');
+        m.el.querySelector('#fr').onsubmit = ev => { ev.preventDefault(); const c = ev.target.c.value.trim(); if (c.length < 5) return (m.el.querySelector('#gr').textContent = 'Tulis catatan minimal 5 huruf.'); m.tutup(); putus(grup[+b.dataset.gi], ambil(b).items, 'REVISI', c); };
       }));
+      CK.$$('[data-materi]').forEach(x => x.addEventListener('toggle', () => { const w = x.querySelector('.isi-materi'); if (x.open && !w.innerHTML) CK.pratinjauMateri(w, CK.materiDariBaris(grup[+x.dataset.materi].items[0].data)); }));
     }
-    (CK.data ? Promise.resolve() : CK.muatBoot()).then(muat);
+    const tombol = (g, n) => '<div class="baris" style="margin-top:14px"><button type="button" class="btn hijau" data-setuju data-gi="' + g + '" data-n="' + n + '">' + ikon('check') + 'Setujui</button><button type="button" class="btn sek" data-revisi data-gi="' + g + '" data-n="' + n + '">' + ikon('edit') + 'Minta revisi</button></div>';
+    const saran = (ent, r) => { const x = Object.assign({}, r); if (ent === 'Soal') x.opsi = CK.soalSeragam(r).opsi; const s = CK.berkas.saran(ent, x); return s.length ? '<div class="catat-kuning kecil" style="margin-top:12px"><b>Perlu dicek menurut kaidah TKA:</b><ul style="padding-left:18px">' + s.map(y => '<li>' + e(y) + '</li>').join('') + '</ul></div>' : ''; };
+    muat();
   }, { peran: ADM });
 
   // ======================= SARAN (ADMIN) =======================
@@ -246,57 +257,86 @@
     muat(false);
   }, { peran: ADM });
 
-  // ======================= PAKET ASESMEN =======================
+  // ======================= PAKET SIMULASI =======================
+  const PENUH = 30;
   CK.rute('/a/paket', function () {
-    const isi = CK.layout('Paket Asesmen', '#/a/paket', { aksi: '<button class="btn kecil" id="paketBaru">' + ikon('plus') + '<span>Paket</span></button>' });
+    const isi = CK.layout('Paket Simulasi', '#/a/paket', { aksi: '<a class="btn kecil" href="#/a/paket/baru">' + ikon('plus') + '<span>Paket baru</span></a>' });
     isi.innerHTML = '<div class="kerangka" style="height:300px"></div>';
-    let P = null, B = null, rombel = [];
-    const muat = () => Promise.all([CK.api('paketDaftar', {}), CK.api('bankSoal', {}), CK.api('guruDasbor', {}), CK.data ? null : CK.muatBoot()]).then(([p, b, g]) => { P = p.paket; B = b; rombel = g.rombel; gambar(); }).catch(CK.tampilGalat);
-    function gambar() {
+    const muat = () => CK.api('paketDaftar', {}).then(d => gambar(d.paket)).catch(CK.tampilGalat);
+    function gambar(P) {
       if (!isi.isConnected) return;
       const now = Date.now();
-      isi.innerHTML = '<div class="stack">' + (P.length ? P.slice().sort((a, b) => (a.jenis > b.jenis ? -1 : 1)).map(p => {
-        const st = p.status !== 'Aktif' ? ['Nonaktif', 'abu'] : p.jenis === 'CONTOH' ? ['Aktif', 'hijau'] : p.buka && new Date(p.buka) > now ? ['Segera', 'oranye'] : p.tutup && new Date(p.tutup) < now ? ['Tutup', 'abu'] : ['Buka', 'hijau'];
-        return '<section class="kartu"><div class="baris antara" style="align-items:flex-start"><div><div class="baris"><span class="pil ' + (p.jenis === 'RESMI' ? '' : 'hijau') + '">' + (p.jenis === 'RESMI' ? 'Asesmen Resmi' : 'Soal Contoh / Latihan') + '</span><span class="pil ' + st[1] + '">' + st[0] + '</span></div><h3 style="margin-top:8px">' + e(p.judul) + '</h3><p class="kecil">' + e(namaTopik(p.topik_id)) + ' · ' + p.soal_ids.length + ' soal' + (p.durasi_menit ? ' · ' + p.durasi_menit + ' menit' : '') + (p.jenis === 'RESMI' ? ' · maks ' + p.maks_percobaan + 'x · ' + (p.acak ? 'acak' : 'urut') : '') + ' · ' + p.hasil + ' hasil</p>' +
-          (p.jenis === 'RESMI' ? '<p class="kecil">Rombel: ' + (p.rombel_target.join(', ') || '—') + '</p><p class="kecil">' + (p.buka ? 'Buka ' + CK.tglJam(p.buka) : 'Buka sekarang') + ' · ' + (p.tutup ? 'Tutup ' + CK.tglJam(p.tutup) : 'tanpa batas') + '</p>' : '') + '</div><div class="baris"><button class="btn sek kecil" data-ed="' + e(p.paket_id) + '">' + ikon('edit') + 'Ubah</button><button class="btn teks kecil" style="color:var(--merah)" data-hp="' + e(p.paket_id) + '">' + ikon('sampah') + '</button></div></div></section>';
-      }).join('') : '<div class="kartu kosong">' + ikon('clip') + '<p>Belum ada paket.</p></div>') + '</div>';
-      CK.$$('[data-ed]').forEach(b => (b.onclick = () => editor(P.find(p => p.paket_id === b.dataset.ed))));
+      isi.innerHTML = '<div class="stack">' + (P.length ? P.slice().reverse().map(p => {
+        const st = p.status !== 'Aktif' ? [p.status === 'Draf' ? 'Draf' : 'Nonaktif', 'abu'] : p.buka && new Date(p.buka) > now ? ['Belum dibuka', 'oranye'] : p.tutup && new Date(p.tutup) < now ? ['Sudah ditutup', 'abu'] : ['Dibuka', 'hijau'];
+        return '<section class="kartu"><div class="baris antara" style="align-items:flex-start"><div><span class="pil ' + st[1] + '">' + st[0] + '</span><h2 style="font-size:19px;margin-top:8px">' + e(p.judul) + '</h2><p class="kecil">' + p.siap + ' dari ' + PENUH + ' soal · ' + (p.durasi_menit ? p.durasi_menit + ' menit' : 'tanpa batas waktu') + ' · maksimal ' + p.maks_percobaan + ' kali · dikerjakan ' + p.hasil + ' kali</p><p class="kecil">Rombel: ' + (e(p.rombel_target.join(', ')) || 'belum dipilih') + '</p><p class="kecil">' + (p.buka ? 'Buka ' + CK.tglJam(p.buka) : 'Buka sejak diaktifkan') + ' · ' + (p.tutup ? 'tutup ' + CK.tglJam(p.tutup) : 'tanpa batas tutup') + '</p>' +
+          (p.status === 'Aktif' && p.siap < PENUH ? '<p class="catat-merah" style="margin-top:8px">Ada soal yang tidak lagi tayang. Buka paket ini dan ganti soalnya.</p>' : '') + '</div><div class="baris"><a class="btn sek kecil" href="#/a/paket/' + e(p.paket_id) + '">' + ikon('edit') + 'Ubah</a>' + (p.siap ? '<a class="btn sek kecil" href="#/kerjakan/' + e(p.paket_id) + '">' + ikon('mata') + 'Uji coba</a>' : '') + '<button type="button" class="btn teks kecil" style="color:var(--merah)" data-hp="' + e(p.paket_id) + '">' + ikon('sampah') + 'Hapus</button></div></div></section>';
+      }).join('') : '<div class="kartu kosong">' + ikon('clip') + '<p>Belum ada paket. Pilih 30 soal dari bank soal untuk membuat paket pertama.</p><a class="btn" style="margin-top:12px" href="#/a/paket/baru">Buat paket</a></div>') + '</div>';
       CK.$$('[data-hp]').forEach(b => (b.onclick = async () => {
         const p = P.find(x => x.paket_id === b.dataset.hp);
-        if (!(await CK.konfirmasi('Hapus paket?', p.hasil ? 'Paket ini sudah punya hasil, jadi hanya akan dinonaktifkan.' : 'Paket akan dihapus.', 'Lanjutkan', 'merah'))) return;
-        try { const r = await CK.api('paketHapus', { paket_id: p.paket_id }); CK.toast(r.pesan, 'sukses'); muat(); CK.muatBoot(); } catch (err) { CK.toast(err.message, 'galat'); }
+        if (!(await CK.konfirmasi('Hapus paket?', p.hasil ? 'Paket ini sudah dikerjakan siswa, jadi hanya dinonaktifkan. Nilainya tetap tersimpan.' : 'Paket dihapus. Soalnya tetap ada di bank soal.', p.hasil ? 'Nonaktifkan' : 'Hapus', 'merah'))) return;
+        try { const r = await CK.api('paketHapus', { paket_id: p.paket_id }); CK.toast(r.pesan, 'sukses'); muat(); } catch (err) { CK.toast(err.message, 'galat'); }
       }));
-      const pb = CK.$('#paketBaru'); if (pb) pb.onclick = () => editor(null);
-    }
-    const lokal = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
-    function editor(p) {
-      p = p || { paket_id: '', judul: '', topik_id: B.topik[0] ? B.topik[0].id : '', jenis: 'RESMI', soal_ids: [], durasi_menit: 30, acak: true, rombel_target: [], buka: '', tutup: '', maks_percobaan: Number(CK.cfg('maks_percobaan_default')) || 1, status: 'Aktif' };
-      const pilihSoal = new Set(p.soal_ids), pilihRb = new Set(p.rombel_target);
-      const soalStim = {}; B.soal.forEach(s => (soalStim[s.stimulus] = soalStim[s.stimulus] || []).push(s));
-      const m = CK.modal(p.paket_id ? 'Ubah paket' : 'Paket baru', '<form id="fp"><div class="grid g2"><div><label class="f">Judul</label><input class="input" name="judul" value="' + e(p.judul) + '"></div><div><label class="f">Jenis</label><select class="input" name="jenis"><option value="RESMI"' + (p.jenis === 'RESMI' ? ' selected' : '') + '>Asesmen Resmi</option><option value="CONTOH"' + (p.jenis === 'CONTOH' ? ' selected' : '') + '>Soal Contoh / Latihan</option></select></div>' +
-        '<div><label class="f">Topik</label><select class="input" name="topik">' + B.topik.map(t => '<option value="' + e(t.id) + '"' + (t.id === p.topik_id ? ' selected' : '') + '>' + e(t.judul) + '</option>').join('') + '</select></div><div><label class="f">Status</label><select class="input" name="status"><option' + (p.status === 'Aktif' ? ' selected' : '') + '>Aktif</option><option' + (p.status !== 'Aktif' ? ' selected' : '') + '>Nonaktif</option></select></div></div>' +
-        '<div id="khususResmi"><div class="grid g2" style="margin-top:12px"><div><label class="f">Buka</label><input class="input" type="datetime-local" name="buka" value="' + lokal(p.buka) + '"></div><div><label class="f">Tutup</label><input class="input" type="datetime-local" name="tutup" value="' + lokal(p.tutup) + '"></div><div><label class="f">Durasi (menit, 0 = tanpa batas)</label><input class="input" type="number" min="0" name="durasi" value="' + e(p.durasi_menit) + '"></div><div><label class="f">Maksimal percobaan</label><input class="input" type="number" min="1" max="10" name="maks" value="' + e(p.maks_percobaan) + '"></div></div><label class="cek"><input type="checkbox" name="acak"' + (p.acak ? ' checked' : '') + '> Acak urutan soal</label>' +
-        '<label class="f" style="margin-top:8px">Rombel sasaran</label><div class="chips" style="flex-wrap:wrap" id="rbChips">' + rombel.map(r => '<button type="button" class="chip' + (pilihRb.has(r.id) ? ' on' : '') + '" data-rb="' + e(r.id) + '">' + e(r.nama) + '</button>').join('') + '</div><div class="baris kecil" style="margin-top:6px">Pilih cepat: ' + ['7', '8', '9'].map(j => '<button type="button" class="btn teks kecil" data-jj="' + j + '">semua kelas ' + j + '</button>').join('') + '</div></div>' +
-        '<label class="f" style="margin-top:14px">Soal Tayang (<span id="nSoal">' + pilihSoal.size + '</span> dipilih)</label><div class="pindai-pilih" id="bank">' + B.stimulus.map(st => (soalStim[st.id] || []).length ? '<div style="padding:8px 0;border-bottom:1px solid var(--garis)" data-topik="' + e(st.topik) + '"><div class="baris antara"><b>' + e(st.judul) + '</b><button type="button" class="btn teks kecil" data-semua="' + e(st.id) + '">pilih semua</button></div>' + soalStim[st.id].map(s => '<label class="cek"><input type="checkbox" value="' + e(s.id) + '"' + (pilihSoal.has(s.id) ? ' checked' : '') + '><span class="pil ' + s.aspek + '">' + s.aspek + '</span><span class="kecil">' + e(s.tanya.slice(0, 110)) + '</span></label>').join('') + '</div>' : '').join('') + '</div>' +
-        '<p class="galat" id="g"></p><button class="btn penuh" type="submit" style="margin-top:8px">Simpan paket</button></form>', { lebar: true, tanpaFokus: true });
-      const f = m.el.querySelector('#fp');
-      const sinkJenis = () => { m.el.querySelector('#khususResmi').style.display = f.jenis.value === 'RESMI' ? '' : 'none'; };
-      const sinkTopik = () => m.el.querySelectorAll('#bank [data-topik]').forEach(d => (d.style.display = !f.topik.value || d.dataset.topik === f.topik.value ? '' : 'none'));
-      f.jenis.onchange = sinkJenis; f.topik.onchange = sinkTopik; sinkJenis(); sinkTopik();
-      m.el.querySelector('#rbChips').onclick = ev => { const c = ev.target.closest('[data-rb]'); if (!c) return; const id = c.dataset.rb; if (pilihRb.has(id)) pilihRb.delete(id); else pilihRb.add(id); c.classList.toggle('on'); };
-      m.el.querySelectorAll('[data-jj]').forEach(b => (b.onclick = () => { const jr = rombel.filter(r => r.jenjang === b.dataset.jj); const semua = jr.every(r => pilihRb.has(r.id)); jr.forEach(r => (semua ? pilihRb.delete(r.id) : pilihRb.add(r.id))); m.el.querySelectorAll('[data-rb]').forEach(c => c.classList.toggle('on', pilihRb.has(c.dataset.rb))); }));
-      const bank = m.el.querySelector('#bank');
-      bank.onchange = ev => { const i = ev.target; if (i.type !== 'checkbox') return; if (i.checked) pilihSoal.add(i.value); else pilihSoal.delete(i.value); m.el.querySelector('#nSoal').textContent = pilihSoal.size; };
-      bank.onclick = ev => { const b = ev.target.closest('[data-semua]'); if (!b) return; b.parentElement.parentElement.querySelectorAll('input[type=checkbox]').forEach(i => { i.checked = true; pilihSoal.add(i.value); }); m.el.querySelector('#nSoal').textContent = pilihSoal.size; };
-      f.onsubmit = async ev => {
-        ev.preventDefault();
-        // pertahankan urutan bank soal
-        const urut = B.soal.map(s => s.id).filter(id => pilihSoal.has(id));
-        const data = { paket_id: p.paket_id, judul: f.judul.value, jenis: f.jenis.value, topik_id: f.topik.value, status: f.status.value, soal_ids: urut, durasi_menit: f.jenis.value === 'RESMI' ? +f.durasi.value : 0, maks_percobaan: f.jenis.value === 'RESMI' ? +f.maks.value : 99, acak: f.jenis.value === 'RESMI' && f.acak.checked, rombel_target: f.jenis.value === 'RESMI' ? Array.from(pilihRb) : [], buka: f.buka.value ? new Date(f.buka.value).toISOString() : '', tutup: f.tutup.value ? new Date(f.tutup.value).toISOString() : '' };
-        try { await CK.sibuk(f.querySelector('button[type=submit]'), () => CK.api('paketSimpan', { data })); m.tutup(); CK.toast('Paket disimpan.', 'sukses'); muat(); CK.muatBoot(); } catch (err) { m.el.querySelector('#g').textContent = err.message; }
-      };
     }
     muat();
+  }, { peran: ADM });
+
+  const lokal = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  CK.rute('/a/paket/:id', function (prm) {
+    const isi = CK.layout(prm.id === 'baru' ? 'Paket Baru' : 'Ubah Paket', '#/a/paket', { aksi: '<a class="btn sek kecil" href="#/a/paket">' + ikon('kiri') + 'Kembali</a>' });
+    isi.innerHTML = '<div class="kerangka" style="height:300px"></div>';
+    Promise.all([CK.api('paketDaftar', {}), CK.api('bankSoal', {}), CK.data || CK.muatBoot()]).then(([pd, B]) => {
+      if (!isi.isConnected) return;
+      const p = prm.id === 'baru' ? { paket_id: '', judul: '', soal_ids: [], durasi_menit: 75, acak: true, rombel_target: [], buka: '', tutup: '', maks_percobaan: +CK.cfg('maks_percobaan_default') || 1, status: 'Draf', hasil: 0 } : pd.paket.find(x => x.paket_id === prm.id);
+      if (!p) { isi.innerHTML = '<div class="kartu kosong">Paket tidak ditemukan.</div>'; return; }
+      const bank = B.soal.map(CK.soalSeragam), stim = Object.fromEntries(B.stimulus.map(s => [s.id, s])), ada = new Set(bank.map(s => s.id)), rombel = CK.data.rombel, kunci = p.hasil > 0;
+      const pilih = new Set(p.soal_ids.filter(id => ada.has(id))), rb = new Set(p.rombel_target), hilang = p.soal_ids.length - pilih.size;
+      const dipakai = {}; pd.paket.forEach(x => { if (x.paket_id !== p.paket_id) x.soal_ids.forEach(id => (dipakai[id] = x.judul)); });
+      const per = {}; bank.forEach(s => (per[s.stimulus] = per[s.stimulus] || []).push(s));
+      let q = '', fa = '', fb = '', hanya = false;
+      const jenjang = Array.from(new Set(rombel.map(r => r.jenjang)));
+      isi.innerHTML = '<form class="stack" id="fp"><section class="kartu"><div class="grid g2"><div><label class="f" for="pJ">Judul paket</label><input class="input" id="pJ" name="judul" maxlength="120" value="' + e(p.judul) + '" placeholder="mis. Simulasi TKA 1"></div><div class="grid g2"><div><label class="f" for="pD">Waktu (menit)</label><input class="input" id="pD" type="number" min="0" name="durasi" value="' + e(p.durasi_menit) + '"></div><div><label class="f" for="pM">Maksimal mengerjakan</label><input class="input" id="pM" type="number" min="1" max="10" name="maks" value="' + e(p.maks_percobaan) + '"></div></div><div><label class="f" for="pB">Dibuka (kosongkan bila langsung)</label><input class="input" id="pB" type="datetime-local" name="buka" value="' + lokal(p.buka) + '"></div><div><label class="f" for="pT">Ditutup (boleh kosong)</label><input class="input" id="pT" type="datetime-local" name="tutup" value="' + lokal(p.tutup) + '"></div></div>' +
+        '<p class="f" style="margin-top:14px">Rombel yang mengerjakan</p><div class="chips" style="flex-wrap:wrap" id="rbC">' + rombel.map(r => '<button type="button" class="chip" data-rb="' + e(r.id) + '">' + e(r.nama) + '</button>').join('') + '</div><div class="baris" style="margin-top:6px">' + jenjang.map(j => '<button type="button" class="btn teks kecil" data-jj="' + e(j) + '">Semua kelas ' + e(j) + '</button>').join('') + '</div><label class="cek" style="margin-top:8px"><input type="checkbox" name="acak"' + (p.acak ? ' checked' : '') + '> Acak urutan untuk setiap siswa. Soal dari teks yang sama tetap berurutan.</label></section>' +
+        '<section class="kartu"><h2 style="font-size:19px">Pilih 30 soal</h2>' + (kunci ? '<p class="catat-kuning" style="margin:10px 0">Paket ini sudah dikerjakan siswa, jadi soalnya tidak bisa diganti. Jadwal dan rombel masih bisa diubah.</p>' : '') + (hilang ? '<p class="catat-merah" style="margin:10px 0">' + hilang + ' soal dilepas dari pilihan karena tidak lagi tayang.</p>' : '') +
+        (bank.length ? '<div class="saring" style="margin:12px 0"><div><label class="f" for="pQ">Cari</label><input class="input" id="pQ" placeholder="Judul teks atau pertanyaan"></div><div><label class="f" for="pA">Kemampuan</label><select class="input" id="pA"><option value="">Semua</option>' + ['T', 'I', 'E'].map(a => '<option value="' + a + '">' + e(CK.ASPEK[a]) + '</option>').join('') + '</select></div><div><label class="f" for="pBt">Bentuk</label><select class="input" id="pBt"><option value="">Semua</option>' + Object.keys(CK.BENTUK).map(b => '<option value="' + b + '">' + e(CK.BENTUK[b]) + '</option>').join('') + '</select></div></div><label class="cek"><input type="checkbox" id="pH"> Tampilkan yang sudah dipilih saja</label><div id="bank"></div>' : '<p class="kosong">Bank soal masih kosong. <a href="#/g/konten">Impor atau tulis soal dulu</a>.</p>') + '</section>' +
+        '<div class="bar-lengket kartu"><div class="baris antara"><div class="baris"><span class="hitung" id="nS" role="status"></span><div class="komposisi" id="komp"></div></div><div class="baris"><button type="submit" class="btn sek" value="' + (p.status === 'Aktif' ? 'Nonaktif' : 'Draf') + '">' + (p.status === 'Aktif' ? 'Nonaktifkan' : 'Simpan draf') + '</button><button type="submit" class="btn" value="Aktif" id="aktif">' + (p.status === 'Aktif' ? 'Simpan perubahan' : 'Aktifkan paket') + '</button></div></div><p class="galat" id="gp" role="alert"></p></div></form>';
+      const f = CK.$('#fp');
+      const hitung = () => {
+        const l = bank.filter(s => pilih.has(s.id)), j = fn => l.filter(fn).length;
+        CK.$('#nS').textContent = pilih.size + '/' + PENUH; CK.$('#nS').classList.toggle('pas', pilih.size === PENUH);
+        CK.$('#komp').innerHTML = ['T', 'I', 'E'].map(a => '<span>' + e(CK.ASPEK[a]) + ' <b>' + j(s => s.aspek === a) + '</b></span>').concat([['PG', 'PG'], ['PGK', 'PG kompleks'], ['KATEGORI', 'Kategori']].map(b => '<span>' + b[1] + ' <b>' + j(s => s.bentuk === b[0]) + '</b></span>'), '<span>Teks <b>' + new Set(l.map(s => s.stimulus)).size + '</b></span>').join('');
+        CK.$('#aktif').disabled = pilih.size !== PENUH;
+      };
+      const chip = () => CK.$$('#rbC [data-rb]').forEach(c => { const on = rb.has(c.dataset.rb); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+      function gambarBank() {
+        const w = CK.$('#bank'); if (!w) return;
+        const k = q.toLowerCase();
+        const html = Object.keys(per).map(id => {
+          const t = stim[id] || { judul: id, isi: '' }, l = per[id].filter(s => (!fa || s.aspek === fa) && (!fb || s.bentuk === fb) && (!hanya || pilih.has(s.id)) && (!k || (t.judul + ' ' + s.tanya).toLowerCase().indexOf(k) > -1));
+          if (!l.length) return '';
+          return '<div style="border-top:1px solid var(--garis);padding:14px 0"><div class="baris antara"><div><h3>' + e(t.judul) + '</h3><p class="kecil">' + per[id].filter(s => pilih.has(s.id)).length + ' dari ' + per[id].length + ' soal dipilih</p></div>' + (kunci ? '' : '<button type="button" class="btn sek kecil" data-grup="' + e(id) + '">' + (l.every(s => pilih.has(s.id)) ? 'Lepas semua' : 'Pilih semua') + '</button>') + '</div>' + l.map(s => '<div class="baris" style="align-items:flex-start;flex-wrap:nowrap;margin-top:8px"><label style="padding:8px 4px;cursor:pointer"><input type="checkbox" data-s="' + e(s.id) + '"' + (pilih.has(s.id) ? ' checked' : '') + (kunci ? ' disabled' : '') + '><span class="sr">Pilih: ' + e(s.tanya) + '</span></label><details style="flex:1;min-width:0"><summary style="cursor:pointer;padding:8px 0"><span class="pil ' + s.aspek + '">' + e(CK.ASPEK[s.aspek]) + '</span> <span class="kecil">' + e(CK.BENTUK[s.bentuk]) + (dipakai[s.id] ? ' · sudah ada di ' + e(dipakai[s.id]) : '') + '</span><br>' + e(s.tanya) + '</summary><div data-lihat="' + e(s.id) + '"></div></details></div>').join('') + '</div>';
+        }).join('');
+        w.innerHTML = html || '<p class="kosong">Tidak ada soal yang cocok.</p>';
+        w.querySelectorAll('details').forEach(d => d.addEventListener('toggle', () => { const x = d.querySelector('[data-lihat]'); if (d.open && !x.innerHTML) { const s = bank.find(y => y.id === x.dataset.lihat); x.innerHTML = CK.pratinjauKonten('Soal', { stimulus_id: s.stimulus, subkompetensi: s.sk, bentuk: s.bentuk, pertanyaan: s.tanya, opsi: s.opsi, kategori: JSON.stringify(s.kategori), kunci: s.kunci, pembahasan: s.bahas }, { stimulus: stim[s.stimulus] }); } }));
+      }
+      const tambah = id => { if (pilih.size >= PENUH) { CK.toast('Sudah 30 soal. Lepas satu soal dulu untuk menggantinya.', 'galat'); return false; } pilih.add(id); return true; };
+      if (bank.length) {
+        CK.$('#pQ').oninput = ev => { q = ev.target.value.trim(); gambarBank(); }; CK.$('#pA').onchange = ev => { fa = ev.target.value; gambarBank(); }; CK.$('#pBt').onchange = ev => { fb = ev.target.value; gambarBank(); }; CK.$('#pH').onchange = ev => { hanya = ev.target.checked; gambarBank(); };
+        CK.$('#bank').addEventListener('change', ev => { const id = ev.target.dataset.s; if (!id) return; if (!ev.target.checked) pilih.delete(id); else if (!tambah(id)) ev.target.checked = false; hitung(); });
+        CK.$('#bank').addEventListener('click', ev => { const b = ev.target.closest('[data-grup]'); if (!b) return; const l = Array.from(b.closest('div[style]').parentElement.querySelectorAll('[data-s]')).map(x => x.dataset.s).filter(id => per[b.dataset.grup].some(s => s.id === id)); if (l.every(id => pilih.has(id))) l.forEach(id => pilih.delete(id)); else l.every(id => pilih.has(id) || tambah(id)); hitung(); gambarBank(); const nb = CK.$('[data-grup="' + b.dataset.grup + '"]'); if (nb) nb.focus({ preventScroll: true }); });
+      }
+      CK.$('#rbC').onclick = ev => { const c = ev.target.closest('[data-rb]'); if (!c) return; rb.has(c.dataset.rb) ? rb.delete(c.dataset.rb) : rb.add(c.dataset.rb); chip(); };
+      CK.$$('[data-jj]').forEach(b => (b.onclick = () => { const l = rombel.filter(r => String(r.jenjang) === b.dataset.jj), semua = l.every(r => rb.has(r.id)); l.forEach(r => (semua ? rb.delete(r.id) : rb.add(r.id))); chip(); }));
+      chip(); hitung(); gambarBank();
+      f.onsubmit = async ev => {
+        ev.preventDefault(); CK.$('#gp').textContent = '';
+        const btn = ev.submitter || CK.$('#aktif');
+        // Soal disimpan berurutan per teks. Paket yang sudah dikerjakan mempertahankan urutan aslinya.
+        const soal = kunci ? p.soal_ids : [].concat(...Object.values(per)).map(s => s.id).filter(id => pilih.has(id));
+        const iso = v => (v ? new Date(v).toISOString() : '');
+        const data = { paket_id: p.paket_id, judul: f.judul.value, status: btn.value, soal_ids: soal, durasi_menit: +f.durasi.value, maks_percobaan: +f.maks.value, acak: f.acak.checked, rombel_target: Array.from(rb), buka: iso(f.buka.value), tutup: iso(f.tutup.value) };
+        try { await CK.sibuk(btn, async () => { const r = await CK.api('paketSimpan', { data }); CK.toast(r.pesan, 'sukses'); CK.go('#/a/paket'); }, 'Menyimpan…'); } catch (err) { CK.$('#gp').textContent = err.message; }
+      };
+    }).catch(CK.tampilGalat);
   }, { peran: ADM });
 
   // ======================= PENGATURAN =======================
@@ -307,7 +347,7 @@
       if (!isi.isConnected) return;
       const c = d.pengaturan;
       const med = (k, label, tipe, bantu) => '<div class="medan"><label class="f">' + label + '</label>' + (tipe === 'area' ? '<textarea class="input" name="' + k + '">' + e(c[k]) + '</textarea>' : '<input class="input" type="' + (tipe || 'text') + '" name="' + k + '" value="' + e(c[k]) + '">') + (bantu ? '<div class="bantu">' + bantu + '</div>' : '') + '</div>';
-      isi.innerHTML = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start"><form class="kartu" id="fc"><h3 style="margin-bottom:12px">Pelacak Waktu Aktif &amp; Asesmen</h3>' + med('idle_detik', 'Batas diam (detik)', 'number', 'Penghitung waktu aktif berhenti bila tidak ada interaksi selama ini (15–600).') + med('heartbeat_detik', 'Interval kirim (detik)', 'number', 'Ringkasan waktu aktif dikirim tiap interval ini (30–600). Lebih besar = lebih hemat kuota server.') + med('maks_percobaan_default', 'Maksimal percobaan bawaan', 'number') +
+      isi.innerHTML = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start"><form class="kartu" id="fc"><h3 style="margin-bottom:12px">Waktu aktif dan simulasi</h3>' + med('idle_detik', 'Batas diam (detik)', 'number', 'Penghitung waktu aktif berhenti bila tidak ada interaksi selama ini (15–600).') + med('heartbeat_detik', 'Interval kirim (detik)', 'number', 'Ringkasan waktu aktif dikirim tiap interval ini (30–600). Lebih besar = lebih hemat kuota server.') + med('maks_percobaan_default', 'Maksimal percobaan bawaan', 'number') +
         '<h3 style="margin:18px 0 12px">Sekolah</h3>' + med('nama_sekolah', 'Nama sekolah') + med('tahun_ajaran', 'Tahun ajaran aktif', 'text', 'Penugasan guru mengikuti tahun ajaran ini.') + med('pengumuman', 'Pengumuman beranda siswa', 'area', 'Satu pengumuman per baris.') + '<button class="btn penuh" type="submit">' + ikon('check') + 'Simpan pengaturan</button></form>' +
         '<div class="stack"><div class="kartu"><h3>Keamanan</h3><p class="kecil" style="margin-top:6px">Kunci sesi HMAC, ID spreadsheet, dan folder Drive tersimpan di <b>Script Properties</b> server, tidak di kode maupun di peramban. Token sesi berlaku 3 jam (siswa) dan 8 jam (guru/admin).</p></div>' +
         '<div class="kartu"><h3>Perangkat ini</h3><p class="kecil" style="margin:6px 0 12px">Versi aplikasi ' + CK.VERSI + '. Bila tampilan terasa usang, bersihkan cache lokal.</p><button class="btn sek" id="bersih">' + ikon('segar') + 'Bersihkan cache perangkat</button></div></div></div>';

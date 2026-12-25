@@ -3,10 +3,10 @@
  * - Font Google: stale-while-revalidate.
  * - Panggilan ke Google Apps Script: TIDAK PERNAH di-cache oleh SW (data dikelola app.js).
  */
-const VERSI = 'cendekia-v1.0.0';
+const VERSI = 'cendekia-v1.1.0';
 const ASET = [
-  './', './index.html', './manifest.json', './css/app.css?v=1.0.0',
-  './js/config.js?v=1.0.0', './js/core.js?v=1.0.0', './js/ekspor.js?v=1.0.0', './js/siswa.js?v=1.0.0', './js/guru.js?v=1.0.0', './js/admin.js?v=1.0.0',
+  './', './index.html', './manifest.json', './css/app.css?v=1.1.0', './css/materi.css?v=1.1.0',
+  './js/config.js?v=1.1.0', './js/materi-isi.js?v=1.1.0', './js/materi-gambar.js?v=1.1.0', './js/core.js?v=1.1.0', './js/ekspor.js?v=1.1.0', './js/berkas.js?v=1.1.0', './js/materi.js?v=1.1.0', './js/siswa.js?v=1.1.0', './js/guru.js?v=1.1.0', './js/admin.js?v=1.1.0',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'
 ];
 self.addEventListener('install', ev => {

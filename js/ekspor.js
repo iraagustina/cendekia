@@ -36,16 +36,17 @@
   function sheetXml(lembar) {
     const rows = [lembar.judul ? [lembar.judul] : null, lembar.sub ? [lembar.sub] : null, lembar.judul ? [] : null, lembar.kolom].filter(r => r !== null).concat(lembar.baris);
     const hdr = rows.indexOf(lembar.kolom);
-    const lebar = lembar.kolom.map((k, i) => Math.min(60, Math.max(8, String(k).length + 2, ...lembar.baris.slice(0, 300).map(b => String(b[i] === null || b[i] === undefined ? '' : b[i]).length + 2))));
+    const lebar = lembar.lebar || lembar.kolom.map((k, i) => Math.min(60, Math.max(8, String(k).length + 2, ...lembar.baris.slice(0, 300).map(b => String(b[i] === null || b[i] === undefined ? '' : b[i]).length + 2))));
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (hdr + 1) + '" topLeftCell="A' + (hdr + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
       lebar.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' +
       rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
         const ref = kol(ci) + (ri + 1);
-        const st = ri === hdr ? ' s="1"' : ri === 0 && lembar.judul ? ' s="2"' : '';
+        const st = ri === hdr ? ' s="1"' : ri === 0 && lembar.judul ? ' s="2"' : lembar.bungkus ? ' s="3"' : '';
         if (v === null || v === undefined || v === '') return '';
         if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>';
         return '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + x(v) + '</t></is></c>';
-      }).join('') + '</row>').join('') + '</sheetData>' + (lembar.baris.length ? '<autoFilter ref="A' + (hdr + 1) + ':' + kol(lembar.kolom.length - 1) + (hdr + 1 + lembar.baris.length) + '"/>' : '') + '</worksheet>';
+      }).join('') + '</row>').join('') + '</sheetData>' + (lembar.baris.length && !lembar.bungkus ? '<autoFilter ref="A' + (hdr + 1) + ':' + kol(lembar.kolom.length - 1) + (hdr + 1 + lembar.baris.length) + '"/>' : '') +
+      (lembar.pilihan ? '<dataValidations count="' + lembar.pilihan.length + '">' + lembar.pilihan.map(p => '<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="' + kol(p.kolom) + (hdr + 2) + ':' + kol(p.kolom) + '500"><formula1>"' + x(p.isi.join(',')) + '"</formula1></dataValidation>').join('') + '</dataValidations>' : '') + '</worksheet>';
   }
   function xlsx(namaFile, lembarList) {
     const nama = lembarList.map((l, i) => x(String(l.nama || 'Lembar' + (i + 1)).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31)));
@@ -54,7 +55,7 @@
       { nama: '_rels/.rels', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
       { nama: 'xl/workbook.xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + nama.map((n, i) => '<sheet name="' + n + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
       { nama: 'xl/_rels/workbook.xml.rels', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + lembarList.map((l, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (lembarList.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-      { nama: 'xl/styles.xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E4FD8"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/></cellXfs></styleSheet>' }
+      { nama: 'xl/styles.xml', isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E4FD8"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fontId="2" applyFont="1"/><xf numFmtId="49" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>' }
     ].concat(lembarList.map((l, i) => ({ nama: 'xl/worksheets/sheet' + (i + 1) + '.xml', isi: sheetXml(l) })));
     unduh(zip(files), namaFile.replace(/\.xlsx$/, '') + '.xlsx');
   }

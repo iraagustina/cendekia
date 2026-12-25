@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const CK = (window.CK = {});
-  const VERSI = '1.0.0';
+  const VERSI = '1.1.0';
   CK.VERSI = VERSI;
 
   // ======================= PENYIMPANAN LOKAL =======================
@@ -41,10 +41,10 @@
   let antre = [], timer = null;
   CK.online = navigator.onLine;
 
-  async function kirim(body, coba) {
+  async function kirim(body, coba, tenggat) {
     coba = coba || 0;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const to = setTimeout(() => ctrl && ctrl.abort(), 25000);
+    const to = setTimeout(() => ctrl && ctrl.abort(), tenggat || 25000);
     try {
       const r = await fetch(window.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined, redirect: 'follow' });
       clearTimeout(to);
@@ -53,7 +53,7 @@
       return await r.json();
     } catch (e) {
       clearTimeout(to);
-      if (coba < 2) { await tunggu(600 * Math.pow(2, coba) + Math.random() * 300); return kirim(body, coba + 1); } // jeda bertahap
+      if (coba < 2) { await tunggu(600 * Math.pow(2, coba) + Math.random() * 300); return kirim(body, coba + 1, tenggat); } // jeda bertahap
       setOnline(false);
       const err = new Error('Tidak dapat terhubung ke server. Periksa sinyal internet.'); err.kode = 'JARINGAN'; throw err;
     }
@@ -90,7 +90,7 @@
         antre.push({ action, data: data || {}, ok, no });
         if (!timer) timer = setTimeout(flushBatch, 0);
       } else {
-        kirim({ action, token: CK.sesi ? CK.sesi.token : '', data: data || {} }).then(ok, no);
+        kirim({ action, token: CK.sesi ? CK.sesi.token : '', data: data || {} }, 0, opts.tenggat).then(ok, no);
       }
     }).then(res => {
       if (!res || !res.ok) {
@@ -144,13 +144,8 @@
   // ======================= KONTEN (BOOT) =======================
   CK.data = null;
   function indeks(d) {
-    const ix = { topik: {}, bagianTopik: {}, bagian: {}, stimulus: {}, soal: {}, paket: {}, rombel: {}, soalStim: {} };
-    d.topik.forEach(t => (ix.topik[t.id] = t));
-    d.bagian.forEach(b => { ix.bagian[b.id] = b; (ix.bagianTopik[b.topik] = ix.bagianTopik[b.topik] || []).push(b); });
-    Object.values(ix.bagianTopik).forEach(a => a.sort((x, y) => x.urutan - y.urutan));
-    d.stimulus.forEach(s => (ix.stimulus[s.id] = s));
-    d.soal.forEach(s => { ix.soal[s.id] = s; (ix.soalStim[s.stimulus] = ix.soalStim[s.stimulus] || []).push(s); });
-    d.paket.forEach(p => (ix.paket[p.id] = p));
+    d.materi = d.materi || [];
+    const ix = { rombel: {} };
     d.rombel.forEach(r => (ix.rombel[r.id] = r));
     d.ix = ix;
     return d;
@@ -223,6 +218,8 @@
   CK.rata = arr => { const a = arr.filter(x => x !== null && x !== undefined && !isNaN(x)); return a.length ? Math.round(a.reduce((s, x) => s + Number(x), 0) / a.length) : null; };
   CK.pct = v => (v === null || v === undefined ? '–' : v + '%');
   CK.ASPEK = { T: 'Tekstual', I: 'Inferensial', E: 'Evaluasi & Apresiasi' };
+  CK.SK = window.SUBKOMPETENSI;
+  CK.BENTUK = { PG: 'Pilihan ganda', PGK: 'Pilihan ganda kompleks', KATEGORI: 'Kategori' };
   CK.WARNA_ASPEK = { T: '#3B82F6', I: '#F59E0B', E: '#7C3AED' };
 
   CK.toast = function (msg, jenis) {
@@ -271,12 +268,15 @@
     const inline = s => e(s).replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, u) => '<img loading="lazy" alt="' + alt + '" src="' + gambarUrl(u) + '">')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
     const baris = String(src || '').replace(/\r/g, '').split('\n');
-    let html = '', list = null, para = [];
-    const tutupPara = () => { if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+    let html = '', list = null, para = [], tabel = null;
+    const tutupTabel = () => { if (!tabel) return; const [k, ...b] = tabel; html += '<div class="tabel-wrap"><table class="tabel-teks"><thead><tr>' + k.map(x => '<th scope="col">' + inline(x) + '</th>').join('') + '</tr></thead><tbody>' + b.map(r => '<tr>' + r.map(x => '<td>' + inline(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; tabel = null; };
+    const tutupPara = () => { if (para.length) { html += '<p>' + inline(para.join('\n')) + '</p>'; para = []; } };
     const tutupList = () => { if (list) { html += '</' + list + '>'; list = null; } };
     baris.forEach(l => {
       const t = l.trim();
       let m;
+      if (/^\|.*\|$/.test(t)) { tutupPara(); tutupList(); if (!/^[|\s:-]+$/.test(t)) (tabel = tabel || []).push(t.slice(1, -1).split('|').map(x => x.trim())); return; }
+      tutupTabel();
       if (!t) { tutupPara(); tutupList(); return; }
       if ((m = t.match(/^#{1,4}\s+(.*)/))) { tutupPara(); tutupList(); html += '<h3>' + inline(m[1]) + '</h3>'; return; }
       if ((m = t.match(/^>\s?(.*)/))) { tutupPara(); tutupList(); html += '<blockquote>' + inline(m[1]) + '</blockquote>'; return; }
@@ -284,7 +284,7 @@
       if ((m = t.match(/^\d+[.)]\s+(.*)/))) { tutupPara(); if (list !== 'ol') { tutupList(); html += '<ol>'; list = 'ol'; } html += '<li>' + inline(m[1]) + '</li>'; return; }
       tutupList(); para.push(t);
     });
-    tutupPara(); tutupList();
+    tutupPara(); tutupList(); tutupTabel();
     return html;
   };
   function gambarUrl(u) { return /^https?:/.test(u) ? u : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(u) + '&sz=w1200'; }
@@ -388,17 +388,18 @@
   };
 
   // ======================= KERANGKA TATA LETAK =======================
+  const KONTEN = ['Soal & Materi', '#/g/konten', 'file'];
   const NAV = {
-    SISWA: [['Beranda', '#/beranda', 'home'], ['Topik', '#/topik', 'book'], ['Latihan', '#/latihan', 'pen'], ['Asesmen Resmi', '#/resmi', 'clip'], ['Riwayat', '#/riwayat', 'history'], ['Kotak Saran', '#saran', 'msg']],
-    TAMU: [['Beranda', '#/beranda', 'home'], ['Topik', '#/topik', 'book'], ['Latihan', '#/latihan', 'pen'], ['Riwayat', '#/riwayat', 'history'], ['Daftar Resmi', '#/masuk/resmi', 'idcard'], ['Kotak Saran', '#saran', 'msg']],
-    GURU: [['Dasbor', '#/g/dasbor', 'home'], ['Laporan Resmi', '#/g/laporan', 'bar'], ['Laporan Tamu', '#/g/tamu', 'users'], ['Waktu Eksplorasi', '#/g/eksplorasi', 'clock'], ['Konten Saya', '#/g/konten', 'file'], ['Pratinjau Materi', '#/topik', 'book'], ['Saran', '#/g/saran', 'msg']],
-    ADMIN: [['Dasbor', '#/a/dasbor', 'home'], ['Moderasi', '#/a/moderasi', 'shield'], ['Saran', '#/a/saran', 'inbox'], ['Master Data', '#/a/master', 'users'], ['Paket Asesmen', '#/a/paket', 'clip'], ['Pengaturan', '#/a/pengaturan', 'gear'], ['—Area Guru'], ['Laporan Resmi', '#/g/laporan', 'bar'], ['Laporan Tamu', '#/g/tamu', 'users'], ['Waktu Eksplorasi', '#/g/eksplorasi', 'clock'], ['Konten', '#/g/konten', 'file'], ['Pratinjau Materi', '#/topik', 'book']]
+    SISWA: [['Beranda', '#/beranda', 'home'], ['Materi', '#/materi', 'book'], ['Simulasi TKA', '#/simulasi', 'clip'], ['Riwayat', '#/riwayat', 'history'], ['Kotak Saran', '#saran', 'msg']],
+    TAMU: [['Beranda', '#/beranda', 'home'], ['Materi', '#/materi', 'book'], ['Riwayat', '#/riwayat', 'history'], ['Masuk Resmi', '#/masuk/resmi', 'idcard'], ['Kotak Saran', '#saran', 'msg']],
+    GURU: [['Dasbor', '#/g/dasbor', 'home'], ['Laporan Resmi', '#/g/laporan', 'bar'], ['Laporan Tamu', '#/g/tamu', 'users'], ['Waktu Eksplorasi', '#/g/eksplorasi', 'clock'], KONTEN, ['Lihat Materi', '#/materi', 'book'], ['Saran', '#/g/saran', 'msg']],
+    ADMIN: [['Dasbor', '#/a/dasbor', 'home'], ['Tinjau Ajuan', '#/a/moderasi', 'shield'], KONTEN, ['Paket Simulasi', '#/a/paket', 'clip'], ['Lihat Materi', '#/materi', 'book'], ['Saran', '#/a/saran', 'inbox'], ['Master Data', '#/a/master', 'users'], ['Pengaturan', '#/a/pengaturan', 'gear'], ['—Area Guru'], ['Laporan Resmi', '#/g/laporan', 'bar'], ['Laporan Tamu', '#/g/tamu', 'users'], ['Waktu Eksplorasi', '#/g/eksplorasi', 'clock']]
   };
   const BAWAH = {
-    SISWA: [['Beranda', '#/beranda', 'home'], ['Topik', '#/topik', 'book'], ['Latihan', '#/latihan', 'pen'], ['Resmi', '#/resmi', 'clip']],
-    TAMU: [['Beranda', '#/beranda', 'home'], ['Topik', '#/topik', 'book'], ['Latihan', '#/latihan', 'pen'], ['Riwayat', '#/riwayat', 'history']],
-    GURU: [['Dasbor', '#/g/dasbor', 'home'], ['Laporan', '#/g/laporan', 'bar'], ['Konten', '#/g/konten', 'file'], ['Saran', '#/g/saran', 'msg']],
-    ADMIN: [['Dasbor', '#/a/dasbor', 'home'], ['Moderasi', '#/a/moderasi', 'shield'], ['Master', '#/a/master', 'users'], ['Paket', '#/a/paket', 'clip']]
+    SISWA: [['Beranda', '#/beranda', 'home'], ['Materi', '#/materi', 'book'], ['Simulasi', '#/simulasi', 'clip'], ['Riwayat', '#/riwayat', 'history']],
+    TAMU: [['Beranda', '#/beranda', 'home'], ['Materi', '#/materi', 'book'], ['Riwayat', '#/riwayat', 'history'], ['Masuk Resmi', '#/masuk/resmi', 'idcard']],
+    GURU: [['Dasbor', '#/g/dasbor', 'home'], ['Laporan', '#/g/laporan', 'bar'], KONTEN, ['Saran', '#/g/saran', 'msg']],
+    ADMIN: [['Dasbor', '#/a/dasbor', 'home'], ['Ajuan', '#/a/moderasi', 'shield'], KONTEN, ['Paket', '#/a/paket', 'clip']]
   };
   CK.lencana = S.get('lencana', {});
   CK.setLencana = function (k, n) { CK.lencana[k] = n; S.set('lencana', CK.lencana); CK.$$('[data-lencana="' + k + '"]').forEach(x => { x.textContent = n; x.style.display = n ? '' : 'none'; }); };
@@ -407,7 +408,7 @@
     const p = CK.profil();
     if (!p || (p.peran !== 'SISWA' && p.peran !== 'TAMU')) return '';
     return p.peran === 'TAMU'
-      ? '<div class="pita tamu"><span class="titik"></span>Mode Tamu · ' + e(p.rombelNama || p.rombel) + ' · latihan tidak direkap</div>'
+      ? '<div class="pita tamu"><span class="titik"></span>Mode Tamu · ' + e(p.rombelNama || p.rombel) + '</div>'
       : '<div class="pita"><span class="titik"></span>Mode Resmi · ' + e(p.rombelNama || p.rombel) + ' · nilai tercatat</div>';
   }
   CK.pitaHtml = pitaHtml;
@@ -426,6 +427,7 @@
       }).join('');
       const bawah = BAWAH[peran].map(n => '<a href="' + n[1] + '" data-nav="' + n[1] + '">' + CK.ikon(n[2]) + '<span>' + e(n[0]) + '</span></a>').join('');
       const siswa = peran === 'SISWA' || peran === 'TAMU';
+      CK.app().className = '';
       CK.app().innerHTML = pitaHtml() +
         '<div id="shell" class="app ' + (siswa ? '' : 'tanpa-pita') + '" data-peran="' + peran + '">' +
         '<aside class="sidebar" id="sidebar"><div class="merek"><div class="logo">' + CK.logo() + '</div><div><b>CENDEKIA</b><small>Portal Literasi Bahasa Indonesia &amp; TKA</small></div></div>' +
@@ -453,6 +455,7 @@
 
   /** Tata letak fokus (materi & pengerjaan soal): tanpa sidebar, satu kolom. */
   CK.layoutFokus = function (html) {
+    CK.app().className = 'fokus';
     CK.app().innerHTML = pitaHtml() + html + '<button class="jeda" id="jeda">' + CK.ikon('clock') + 'Jeda — ketuk untuk lanjut</button>';
   };
 
@@ -466,7 +469,7 @@
 
   // ======================= PELACAK WAKTU AKTIF (anti-idle) =======================
   CK.tracker = (function () {
-    let konteks = null;     // { topik, halaman, bagian }
+    let konteks = null;     // { materi, halaman, langkah }
     let terakhirInteraksi = Date.now(), detik = 0, interaksi = 0, jeda = false;
     let buffer = S.get('hbBuffer', {});
     const idle = () => (Number(CK.cfg('idle_detik')) || 60) * 1000;
@@ -474,8 +477,8 @@
     const aktifPeran = () => { const p = CK.peran(); return p === 'SISWA' || p === 'TAMU'; };
     function catat() {
       if (!konteks) return;
-      const k = [CK.hariIni(), konteks.topik || '', konteks.halaman, konteks.bagian || ''].join('|');
-      const b = buffer[k] || (buffer[k] = { tanggal: CK.hariIni(), topik: konteks.topik || '', halaman: konteks.halaman, bagian: konteks.bagian || '', detik: 0, interaksi: 0 });
+      const k = [CK.hariIni(), konteks.materi || '', konteks.halaman, konteks.langkah || ''].join('|');
+      const b = buffer[k] || (buffer[k] = { tanggal: CK.hariIni(), materi: konteks.materi || '', halaman: konteks.halaman, langkah: konteks.langkah || '', detik: 0, interaksi: 0 });
       b.detik += detik; b.interaksi += interaksi; detik = 0; interaksi = 0;
       S.set('hbBuffer', buffer);
     }

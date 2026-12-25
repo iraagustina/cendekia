@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CENDEKIA — Portal Literasi Bahasa Indonesia &amp; TKA</title>
-  <meta name="description" content="Portal literasi Bahasa Indonesia per jenis teks dan asesmen berbasis stimulus ala TKA untuk kelas 7, 8, dan 9.">
+  <meta name="description" content="Portal literasi Bahasa Indonesia dengan materi interaktif per jenis teks dan simulasi TKA untuk SMP.">
   <meta name="theme-color" content="#1E4FD8">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,21 +16,26 @@
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&family=Poppins:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="./css/app.css?v=1.0.0">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Poppins:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./css/app.css?v=1.1.0">
+  <link rel="stylesheet" href="./css/materi.css?v=1.1.0">
 </head>
 <body>
   <div id="app"><div style="min-height:100vh;display:grid;place-items:center;font-family:system-ui;color:#1E4FD8;font-weight:600">CENDEKIA</div></div>
   <noscript>Aktifkan JavaScript untuk memakai CENDEKIA.</noscript>
-  <script src="./js/config.js?v=1.0.0"></script>
-  <script src="./js/core.js?v=1.0.0"></script>
-  <script src="./js/ekspor.js?v=1.0.0" defer></script>
-  <script src="./js/siswa.js?v=1.0.0"></script>
-  <script src="./js/guru.js?v=1.0.0"></script>
-  <script src="./js/admin.js?v=1.0.0"></script>
+  <script src="./js/config.js?v=1.1.0"></script>
+  <script src="./js/materi-isi.js?v=1.1.0"></script>
+  <script src="./js/materi-gambar.js?v=1.1.0"></script>
+  <script src="./js/core.js?v=1.1.0"></script>
+  <script src="./js/ekspor.js?v=1.1.0" defer></script>
+  <script src="./js/berkas.js?v=1.1.0" defer></script>
+  <script src="./js/materi.js?v=1.1.0"></script>
+  <script src="./js/siswa.js?v=1.1.0"></script>
+  <script src="./js/guru.js?v=1.1.0"></script>
+  <script src="./js/admin.js?v=1.1.0"></script>
   <script>
     // Mulai: konten dari perangkat tampil seketika, sinkron dengan server di latar.
-    CK.diBoot = function () { if (!document.querySelector('.kerja,.modal-latar')) CK.mulai(); };
+    CK.diBoot = function () { if (!document.querySelector('.kerja,.modal-latar,.mt-langkah,#fk')) CK.mulai(); };
     CK.muatBoot().catch(function () {});
     CK.mulai();
     CK.kirimAntrean();
